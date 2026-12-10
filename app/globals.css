@@ -1,26 +1,68 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --bg-charcoal: #09090b;
+  --bg-obsidian: #111115;
+  --accent-crimson: #dc143c;
+  --accent-crimson-soft: rgba(220, 20, 60, 0.2);
+  --glass-surface: rgba(248, 248, 250, 0.92);
+  --glass-border: rgba(255, 255, 255, 0.45);
+  --text-primary: #09090b;
+  --text-secondary: #27272a;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  html,
+  body {
+    background-color: #09090b;
+    color: #f4f4f5;
+    overflow-x: hidden;
+    scroll-behavior: smooth;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+.frosted-glass-card {
+  background: var(--glass-surface);
+  color: var(--text-primary);
+  border: 1px solid var(--glass-border);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+
+.text-muted-ink {
+  color: var(--text-secondary);
+}
+
+.crimson-pill {
+  background-color: var(--accent-crimson-soft);
+  color: #ff4d6d;
+  border: 1px solid rgba(220, 20, 60, 0.45);
+}
+
+.cursor-glow-ball {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 220px;
+  height: 220px;
+  border-radius: 9999px;
+  pointer-events: none;
+  z-index: 5;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(
+    circle,
+    rgba(220, 20, 60, 0.22) 0%,
+    rgba(220, 20, 60, 0.08) 42%,
+    rgba(220, 20, 60, 0) 72%
+  );
+  filter: blur(6px);
+  transition: opacity 0.25s ease;
+}
+
+@media (max-width: 768px) {
+  .cursor-glow-ball {
+    width: 140px;
+    height: 140px;
+  }
 }
