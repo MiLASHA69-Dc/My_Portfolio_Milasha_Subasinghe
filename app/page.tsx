@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, FormEvent, ReactNode } from "react";
+import { useState, useEffect, useRef, FormEvent, ReactNode } from "react";
 import {
   GraduationCap,
   Code2,
@@ -22,6 +22,8 @@ import {
   FileCode2,
   GitBranch,
   Terminal,
+  ArrowUp,
+  Download,
 } from "lucide-react";
 import {
   SiTypescript,
@@ -35,33 +37,241 @@ import {
   SiNodedotjs,
   SiPostgresql,
   SiMysql,
-  SiGit,
 } from "react-icons/si";
 
-export default function Home() {
-  const [cursorPos, setCursorPos] = useState({ x: -300, y: -300 });
-  const [cursorVisible, setCursorVisible] = useState(false);
-  const [activeProject, setActiveProject] = useState<string>("InfecSure");
-  const [submitted, setSubmitted] = useState(false);
+function CrimsonMeshBackground() {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    const handleMove = (e: MouseEvent) => {
-      setCursorPos({ x: e.clientX, y: e.clientY });
-      setCursorVisible(true);
-    };
-    const handleLeave = () => setCursorVisible(false);
+    setMounted(true);
+  }, []);
 
-    window.addEventListener("mousemove", handleMove, { passive: true });
-    document.addEventListener("mouseleave", handleLeave);
+  useEffect(() => {
+    if (!mounted) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    let animationFrameId: number;
+    let width = (canvas.width = window.innerWidth);
+    let height = (canvas.height = window.innerHeight);
+
+    const mouse = { x: -9999, y: -9999, active: false };
+    const ripples: { x: number; y: number; radius: number; alpha: number }[] = [];
+
+    const spacing = 58;
+    type NodePoint = {
+      baseX: number;
+      baseY: number;
+      x: number;
+      y: number;
+      vx: number;
+      vy: number;
+    };
+
+    let nodes: NodePoint[] = [];
+
+    const initGrid = () => {
+      nodes = [];
+      const cols = Math.ceil(width / spacing) + 2;
+      const rows = Math.ceil(height / spacing) + 2;
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const offsetX = r % 2 === 0 ? 0 : spacing * 0.5;
+          const bx = c * spacing + offsetX - spacing * 0.5;
+          const by = r * spacing - spacing * 0.5;
+          nodes.push({ baseX: bx, baseY: by, x: bx, y: by, vx: 0, vy: 0 });
+        }
+      }
+    };
+
+    initGrid();
+
+    const handleResize = () => {
+      width = canvas.width = window.innerWidth;
+      height = canvas.height = window.innerHeight;
+      initGrid();
+    };
+
+    const handleMouseMove = (e: MouseEvent) => {
+      mouse.x = e.clientX;
+      mouse.y = e.clientY;
+      mouse.active = true;
+    };
+
+    const handleMouseLeave = () => {
+      mouse.active = false;
+    };
+
+    const handleClick = (e: MouseEvent) => {
+      ripples.push({ x: e.clientX, y: e.clientY, radius: 10, alpha: 0.85 });
+    };
+
+    window.addEventListener("resize", handleResize);
+    window.addEventListener("mousemove", handleMouseMove, { passive: true });
+    document.addEventListener("mouseleave", handleMouseLeave);
+    window.addEventListener("click", handleClick);
+
+    const render = () => {
+      ctx.clearRect(0, 0, width, height);
+
+      for (let i = 0; i < nodes.length; i++) {
+        const n = nodes[i];
+
+        if (mouse.active) {
+          const dx = mouse.x - n.x;
+          const dy = mouse.y - n.y;
+          const dist = Math.hypot(dx, dy);
+          const maxDist = 210;
+
+          if (dist < maxDist && dist > 1) {
+            const force = (1 - dist / maxDist) * 0.14;
+            n.vx += dx * force * 0.08;
+            n.vy += dy * force * 0.08;
+          }
+        }
+
+        for (let r = 0; r < ripples.length; r++) {
+          const rp = ripples[r];
+          const dx = n.x - rp.x;
+          const dy = n.y - rp.y;
+          const dist = Math.hypot(dx, dy);
+          if (Math.abs(dist - rp.radius) < 35 && dist > 0) {
+            const push = (1 - Math.abs(dist - rp.radius) / 35) * 1.4;
+            n.vx += (dx / dist) * push;
+            n.vy += (dy / dist) * push;
+          }
+        }
+
+        n.vx += (n.baseX - n.x) * 0.05;
+        n.vy += (n.baseY - n.y) * 0.05;
+        n.vx *= 0.84;
+        n.vy *= 0.84;
+        n.x += n.vx;
+        n.y += n.vy;
+      }
+
+      const linkDist = spacing * 1.38;
+      for (let i = 0; i < nodes.length; i++) {
+        const a = nodes[i];
+        const distToMouseA = mouse.active
+          ? Math.hypot(mouse.x - a.x, mouse.y - a.y)
+          : 9999;
+
+        for (let j = i + 1; j < nodes.length; j++) {
+          const b = nodes[j];
+          const dx = a.x - b.x;
+          const dy = a.y - b.y;
+          if (Math.abs(dx) > linkDist || Math.abs(dy) > linkDist) continue;
+
+          const d = Math.hypot(dx, dy);
+          if (d < linkDist) {
+            const minMouseDist = Math.min(
+              distToMouseA,
+              mouse.active ? Math.hypot(mouse.x - b.x, mouse.y - b.y) : 9999
+            );
+
+            let alpha = 0.05;
+            if (minMouseDist < 230) {
+              alpha = 0.05 + (1 - minMouseDist / 230) * 0.45;
+            }
+
+            for (let r = 0; r < ripples.length; r++) {
+              const rp = ripples[r];
+              const dRipple = Math.hypot(
+                (a.x + b.x) * 0.5 - rp.x,
+                (a.y + b.y) * 0.5 - rp.y
+              );
+              if (Math.abs(dRipple - rp.radius) < 40) {
+                alpha = Math.max(alpha, rp.alpha * 0.55);
+              }
+            }
+
+            ctx.strokeStyle = `rgba(220, 20, 60, ${alpha.toFixed(3)})`;
+            ctx.lineWidth = minMouseDist < 150 ? 1.15 : 0.75;
+            ctx.beginPath();
+            ctx.moveTo(a.x, a.y);
+            ctx.lineTo(b.x, b.y);
+            ctx.stroke();
+          }
+        }
+
+        const dotAlpha =
+          distToMouseA < 220 ? 0.14 + (1 - distToMouseA / 220) * 0.65 : 0.1;
+        ctx.fillStyle = `rgba(220, 20, 60, ${dotAlpha.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(a.x, a.y, distToMouseA < 150 ? 1.8 : 1.1, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      for (let r = ripples.length - 1; r >= 0; r--) {
+        const rp = ripples[r];
+        rp.radius += 7;
+        rp.alpha *= 0.94;
+        ctx.strokeStyle = `rgba(220, 20, 60, ${(rp.alpha * 0.35).toFixed(3)})`;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(rp.x, rp.y, rp.radius, 0, Math.PI * 2);
+        ctx.stroke();
+
+        if (rp.alpha < 0.02) {
+          ripples.splice(r, 1);
+        }
+      }
+
+      animationFrameId = requestAnimationFrame(render);
+    };
+
+    render();
 
     return () => {
-      window.removeEventListener("mousemove", handleMove);
-      document.removeEventListener("mouseleave", handleLeave);
+      cancelAnimationFrame(animationFrameId);
+      window.removeEventListener("resize", handleResize);
+      window.removeEventListener("mousemove", handleMouseMove);
+      document.removeEventListener("mouseleave", handleMouseLeave);
+      window.removeEventListener("click", handleClick);
     };
+  }, [mounted]);
+
+  if (!mounted) return null;
+
+  return (
+    <canvas
+      ref={canvasRef}
+      aria-hidden="true"
+      suppressHydrationWarning
+      className="pointer-events-none fixed inset-0 z-0"
+    />
+  );
+}
+
+export default function Home() {
+  const [activeProject, setActiveProject] = useState<string>("InfecSure");
+  const [submitted, setSubmitted] = useState(false);
+  const [senderName, setSenderName] = useState("");
+  const [senderEmail, setSenderEmail] = useState("");
+  const [senderMessage, setSenderMessage] = useState("");
+
+  const [showScrollTop, setShowScrollTop] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setShowScrollTop(window.scrollY > 320);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
   const handleContactSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    const subject = encodeURIComponent(
+      `Portfolio Inquiry from ${senderName || "Visitor"}`
+    );
+    const body = encodeURIComponent(
+      `Name: ${senderName}\nEmail: ${senderEmail}\n\nMessage:\n${senderMessage}`
+    );
+    window.location.href = `mailto:milasha69official@gmail.com?subject=${subject}&body=${body}`;
     setSubmitted(true);
   };
 
@@ -141,14 +351,7 @@ export default function Home() {
 
   return (
     <div className="min-h-screen bg-[#09090b] text-zinc-100 relative selection:bg-[#dc143c] selection:text-white">
-      <div
-        className="cursor-glow-ball"
-        style={{
-          left: `${cursorPos.x}px`,
-          top: `${cursorPos.y}px`,
-          opacity: cursorVisible ? 1 : 0,
-        }}
-      />
+      <CrimsonMeshBackground />
 
       <header className="sticky top-0 z-20 border-b border-zinc-800/80 bg-[#09090b]/85 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
@@ -181,9 +384,11 @@ export default function Home() {
           </nav>
 
           <a
-            href="#contact"
-            className="rounded-lg bg-[#dc143c] px-4 py-2 text-sm font-medium text-white hover:bg-[#b91c1c] transition-colors"
+            href="/Milasha_Subasinghe_CV.pdf"
+            download="Milasha_Subasinghe_CV.pdf"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#dc143c] px-4 py-2 text-sm font-medium text-white hover:bg-[#b91c1c] transition-colors"
           >
+            <Download className="h-4 w-4" />
             Download CV
           </a>
         </div>
@@ -228,21 +433,23 @@ export default function Home() {
           </div>
 
           <div className="lg:col-span-5 flex justify-center lg:justify-end">
-            <div className="w-full max-w-sm overflow-hidden rounded-2xl">
-              <img
-                src="/profile.png"
-                alt="Milasha profile photo"
-                className="h-auto w-full object-cover object-top [mask-image:radial-gradient(ellipse_at_center,black_62%,transparent_100%)]"
-              />
-            </div>
+            <img
+              src="/profile.png"
+              alt="Milasha Subasinghe"
+              style={{
+                WebkitMaskImage:
+                  "linear-gradient(to bottom, rgba(0,0,0,1) 68%, rgba(0,0,0,0) 100%)",
+                maskImage:
+                  "linear-gradient(to bottom, rgba(0,0,0,1) 68%, rgba(0,0,0,0) 100%)",
+              }}
+              className="w-72 sm:w-80 md:w-96 h-auto object-contain select-none pointer-events-none"
+            />
           </div>
         </section>
 
         <section id="about" className="space-y-6 scroll-mt-24">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-widest text-[#dc143c]">
-              02 // About &amp; Education
-            </p>
+           
             <h2 className="text-2xl sm:text-3xl font-bold text-white mt-1">
               Background &amp; Academic Foundation
             </h2>
@@ -291,9 +498,7 @@ export default function Home() {
 
         <section id="skills" className="space-y-6 scroll-mt-24">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-widest text-[#dc143c]">
-              03 // Technical Skills
-            </p>
+            
             <h2 className="text-2xl sm:text-3xl font-bold text-white mt-1">
               Core Stack &amp; Tooling
             </h2>
@@ -328,9 +533,7 @@ export default function Home() {
         <section id="projects" className="space-y-6 scroll-mt-24">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-widest text-[#dc143c]">
-                04 // Featured Projects
-              </p>
+              
               <h2 className="text-2xl sm:text-3xl font-bold text-white mt-1">
                 Selected Builds &amp; Systems
               </h2>
@@ -398,9 +601,7 @@ export default function Home() {
 
         <section id="research" className="space-y-6 scroll-mt-24">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-widest text-[#dc143c]">
-              05 &amp; 06 // Research, Leadership &amp; Certifications
-            </p>
+            
             <h2 className="text-2xl sm:text-3xl font-bold text-white mt-1">
               Applied Research &amp; Community
             </h2>
@@ -467,9 +668,7 @@ export default function Home() {
 
         <section id="contact" className="space-y-6 scroll-mt-24">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-widest text-[#dc143c]">
-              07 // Contact Hub
-            </p>
+           
             <h2 className="text-2xl sm:text-3xl font-bold text-white mt-1">
               Let&apos;s Connect for Internship Roles
             </h2>
@@ -486,28 +685,31 @@ export default function Home() {
               </p>
 
               <div className="space-y-3 text-sm text-[#09090b]">
-                <div className="flex items-center gap-3">
+                <a
+                  href="mailto:milasha69official@gmail.com"
+                  className="flex items-center gap-3 hover:text-[#dc143c] transition-colors"
+                >
                   <Mail className="h-4 w-4 text-[#dc143c] shrink-0" />
-                  <span>milasha.dev@example.com</span>
-                </div>
+                  <span>milasha69official@gmail.com</span>
+                </a>
                 <div className="flex items-center gap-3">
                   <MapPin className="h-4 w-4 text-[#dc143c] shrink-0" />
                   <span>Sri Lanka (Uva Wellassa University)</span>
                 </div>
                 <div className="flex items-center gap-4 pt-2">
                   <a
-                    href="https://github.com"
+                    href="https://github.com/MiLASHA69-Dc?tab=overview&from=2026-10-01&to=2026-10-31"
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 text-xs font-bold text-[#09090b] hover:text-[#dc143c]"
+                    className="inline-flex items-center gap-1.5 text-xs font-bold text-[#09090b] hover:text-[#dc143c] transition-colors"
                   >
                     <Globe className="h-4 w-4" /> GitHub
                   </a>
                   <a
-                    href="https://linkedin.com"
+                    href="https://www.linkedin.com/in/milasha-subasinghe-b1b99a30a"
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 text-xs font-bold text-[#09090b] hover:text-[#dc143c]"
+                    className="inline-flex items-center gap-1.5 text-xs font-bold text-[#09090b] hover:text-[#dc143c] transition-colors"
                   >
                     <Briefcase className="h-4 w-4" /> LinkedIn
                   </a>
@@ -520,15 +722,23 @@ export default function Home() {
                 <div className="h-full flex flex-col items-center justify-center text-center py-8 space-y-3">
                   <CheckCircle2 className="h-10 w-10 text-[#dc143c]" />
                   <h3 className="text-lg font-bold text-[#09090b]">
-                    Message Preview Recorded
+                    Email Client Opened
                   </h3>
                   <p className="text-sm text-muted-ink max-w-md">
-                    Form UI is ready. Connect an email/API service (like Resend
-                    or Formspree) when you&apos;re ready to receive live messages.
+                    Your message has been prepared for{" "}
+                    <span className="font-semibold text-[#09090b]">
+                      milasha69official@gmail.com
+                    </span>
+                    . You can also reach out directly via LinkedIn.
                   </p>
                   <button
                     type="button"
-                    onClick={() => setSubmitted(false)}
+                    onClick={() => {
+                      setSubmitted(false);
+                      setSenderName("");
+                      setSenderEmail("");
+                      setSenderMessage("");
+                    }}
                     className="mt-2 rounded-lg bg-[#09090b] px-4 py-2 text-xs font-semibold text-white hover:bg-zinc-800 cursor-pointer"
                   >
                     Send Another
@@ -544,6 +754,8 @@ export default function Home() {
                       <input
                         type="text"
                         required
+                        value={senderName}
+                        onChange={(e) => setSenderName(e.target.value)}
                         placeholder="Recruiter / Hiring Manager"
                         className="w-full rounded-lg border border-zinc-300 bg-white px-3.5 py-2.5 text-sm text-[#09090b] placeholder:text-zinc-400 focus:border-[#dc143c] focus:outline-none"
                       />
@@ -555,6 +767,8 @@ export default function Home() {
                       <input
                         type="email"
                         required
+                        value={senderEmail}
+                        onChange={(e) => setSenderEmail(e.target.value)}
                         placeholder="name@company.com"
                         className="w-full rounded-lg border border-zinc-300 bg-white px-3.5 py-2.5 text-sm text-[#09090b] placeholder:text-zinc-400 focus:border-[#dc143c] focus:outline-none"
                       />
@@ -568,6 +782,8 @@ export default function Home() {
                     <textarea
                       rows={4}
                       required
+                      value={senderMessage}
+                      onChange={(e) => setSenderMessage(e.target.value)}
                       placeholder="Share details about the Software Engineering internship or role..."
                       className="w-full rounded-lg border border-zinc-300 bg-white px-3.5 py-2.5 text-sm text-[#09090b] placeholder:text-zinc-400 focus:border-[#dc143c] focus:outline-none"
                     />
@@ -592,9 +808,22 @@ export default function Home() {
             MILASHA<span className="text-[#dc143c]">.DEV</span> • Built with
             Next.js &amp; Tailwind CSS
           </span>
-          <span>© 2026 All rights reserved.</span>
+          <span>© 2026 Milasha Subasinghe. All rights reserved.</span>
         </div>
       </footer>
+      
+
+      <button
+        type="button"
+        onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+        aria-label="Scroll back to top"
+        title="Back to top"
+        className="fixed bottom-6 right-6 z-50 inline-flex h-11 w-11 items-center justify-center rounded-full border border-zinc-600/50 bg-zinc-700/45 text-zinc-200/80 backdrop-blur-sm transition-all duration-200 hover:border-[#dc143c] hover:bg-zinc-700/75 hover:text-white cursor-pointer"
+      >
+        <ArrowUp className="h-4 w-4" />
+      </button>
     </div>
   );
 }
+   
+    
